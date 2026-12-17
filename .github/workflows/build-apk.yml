@@ -25,26 +25,17 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build web application
-        run: npm run build
-
       - name: Prepare web files
         run: |
           mkdir -p www
-          cp -r dist/. www/
+          cp "index (1).html" www/index.html
 
       - name: Install Capacitor
         run: |
-          npm install @capacitor/core @capacitor/android
-          npm install -D @capacitor/cli
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
 
-          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
-            npx cap init "FishCast" com.fishcast.ai --web-dir www
-          fi
-
+          npx cap init "FishCast" com.fishcast.ai --web-dir www
           npx cap add android
 
       - name: Configure GPS permissions
@@ -60,9 +51,9 @@ jobs:
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />'
           ]
 
-          for permission in permissions:
-              if permission.split('"')[1] not in s:
-                  s = s.replace('<application', permission + '\n    <application', 1)
+          for item in permissions:
+              if item not in s:
+                  s = s.replace('<application', item + '\n    <application', 1)
 
           p.write_text(s)
           PY
@@ -70,7 +61,7 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
