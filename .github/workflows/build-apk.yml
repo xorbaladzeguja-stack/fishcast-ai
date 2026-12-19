@@ -28,13 +28,26 @@ jobs:
       - name: Prepare web files
         run: |
           rm -rf www && mkdir www
-          cp index.html www/
+          f=$(find . -maxdepth 2 -name "*.html" -not -path "./node_modules/*" -not -path "./www/*" | head -n 1)
+          echo "Using: $f"
+          cp "$f" www/index.html
 
       - name: Create Android project
         run: |
           [ -f capacitor.config.json ] || [ -f capacitor.config.ts ] || npx cap init "FishCast AI" ge.fishcast.app --web-dir www
           [ -d android ] || npx cap add android
           npx cap sync android
+
+      - name: Generate app icon
+        run: |
+          if [ -f icon.png ]; then
+            mkdir -p assets
+            cp icon.png assets/icon.png
+            npm install @capacitor/assets
+            npx capacitor-assets generate --android
+          else
+            echo "icon.png not found, using default icon"
+          fi
 
       - name: Add location and notification permissions
         run: |
