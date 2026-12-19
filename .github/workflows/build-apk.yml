@@ -60,9 +60,19 @@ jobs:
 
       - name: Prepare web files
         run: |
+          echo "--- repo files ---"
+          ls -la
           cd app
           mkdir -p www
-          cp ../index.html www/index.html
+          if [ -f "../index.html" ]; then
+            cp "../index.html" www/index.html
+          elif [ -f "../index (1).html" ]; then
+            cp "../index (1).html" www/index.html
+          else
+            echo "index.html ვერ მოიძებნა რეპოს ძირში"
+            exit 1
+          fi
+          ls -la www
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.fishcast.app",
@@ -88,7 +98,6 @@ jobs:
           done
           echo "--- icons in build ---"
           ls -la $RES/mipmap-xxxhdpi
-          ls $RES | grep mipmap
 
       - name: Sync
         run: |
