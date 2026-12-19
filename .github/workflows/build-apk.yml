@@ -40,14 +40,57 @@ jobs:
 
       - name: Generate app icon
         run: |
-          if [ -f icon.png ]; then
-            mkdir -p assets
-            cp icon.png assets/icon.png
-            npm install @capacitor/assets
-            npx capacitor-assets generate --android
-          else
-            echo "icon.png not found, using default icon"
-          fi
+          test -f icon.png || (echo "ERROR: icon.png not found in repo root" && exit 1)
+          pip install pillow
+          python3 - << 'PY'
+          from PIL import Image, ImageDraw
+          import os
+          res = "android/app/src/main/res"
+          src = Image.open("icon.png").convert("RGB")
+          bg = src.getpixel((512, 20))
+          bg_hex = "#%02X%02X%02X" % bg
+
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          for d, px in sizes.items():
+              out = os.path.join(res, "mipmap-" + d)
+              os.makedirs(out, exist_ok=True)
+              sq = src.resize((px, px), Image.LANCZOS)
+              sq.save(os.path.join(out, "ic_launcher.png"))
+              mask = Image.new("L", (px * 4, px * 4), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, px * 4 - 1, px * 4 - 1), fill=255)
+              mask = mask.resize((px, px), Image.LANCZOS)
+              rd = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+              rd.paste(sq, (0, 0), mask)
+              rd.save(os.path.join(out, "ic_launcher_round.png"))
+
+          fg_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+          for d, px in fg_sizes.items():
+              out = os.path.join(res, "drawable-" + d)
+              os.makedirs(out, exist_ok=True)
+              canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+              inner = int(px * 0.72)
+              img = src.resize((inner, inner), Image.LANCZOS).convert("RGBA")
+              canvas.paste(img, ((px - inner) // 2, (px - inner) // 2))
+              canvas.save(os.path.join(out, "fc_foreground.png"))
+
+          os.makedirs(os.path.join(res, "values"), exist_ok=True)
+          with open(os.path.join(res, "values", "fc_colors.xml"), "w") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="fc_icon_bg">%s</color>\n</resources>\n' % bg_hex)
+
+          xml = '''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/fc_icon_bg"/>
+              <foreground android:drawable="@drawable/fc_foreground"/>
+          </adaptive-icon>
+          '''
+          xml = "\n".join(line.strip() if i in (0, 1, 4) else line.strip() for i, line in enumerate(xml.splitlines())) + "\n"
+          v26 = os.path.join(res, "mipmap-anydpi-v26")
+          os.makedirs(v26, exist_ok=True)
+          for n in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(v26, n), "w") as f:
+                  f.write(xml)
+          print("icon done, bg", bg_hex)
+          PY
 
       - name: Add location and notification permissions
         run: |
